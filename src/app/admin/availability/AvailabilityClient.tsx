@@ -13,6 +13,7 @@ import {
   addMonths,
   subMonths,
 } from "date-fns";
+import { calendarDateAsLocal } from "@/lib/scheduling";
 import {
   ChevronLeft,
   ChevronRight,
@@ -29,6 +30,7 @@ interface Availability {
   date: string;
   timeSlot?: string | null;
   status: string;
+  bookedCount?: number;
 }
 
 const DEFAULT_TIME_SLOTS = [
@@ -80,7 +82,7 @@ export default function ProfessorAvailabilityPage() {
   const startPad = getDay(monthStart);
 
   const getDaySlots = (day: Date) =>
-    existingAvailability.filter((a) => isSameDay(new Date(a.date), day));
+    existingAvailability.filter((a) => isSameDay(calendarDateAsLocal(a.date), day));
 
   const isSelected = (day: Date) =>
     selectedDates.some((d) => isSameDay(d, day));
@@ -132,11 +134,11 @@ export default function ProfessorAvailabilityPage() {
         for (const t of selectedTimeSlots) {
           // Avoid creating duplicate of existing availability
           const alreadyExists = existingAvailability.some(
-            (ea) => isSameDay(new Date(ea.date), d) && ea.timeSlot === t
+            (ea) => isSameDay(calendarDateAsLocal(ea.date), d) && ea.timeSlot === t
           );
           if (!alreadyExists) {
             slotsPayload.push({
-              date: d.toISOString(),
+              date: format(d, "yyyy-MM-dd"),
               timeSlot: t,
             });
           }
@@ -187,9 +189,9 @@ export default function ProfessorAvailabilityPage() {
 
   const upcomingAvailability = existingAvailability
     .filter(
-      (a) => !isBefore(new Date(a.date), new Date()) || isToday(new Date(a.date))
+      (a) => !isBefore(calendarDateAsLocal(a.date), new Date()) || isToday(calendarDateAsLocal(a.date))
     )
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    .sort((a, b) => calendarDateAsLocal(a.date).getTime() - calendarDateAsLocal(b.date).getTime());
 
   return (
     <div className="max-w-6xl mx-auto pb-12">
@@ -210,7 +212,7 @@ export default function ProfessorAvailabilityPage() {
           Manage Availability & Time Slots
         </h1>
         <p className="text-gray-700 text-sm mt-1.5 font-medium">
-          Select dates on the calendar, pick or add your available time slots, and publish them for students to book.
+          Standard one-hour windows are assigned in three 20-minute appointments. Custom windows can be up to 20 minutes.
         </p>
       </div>
 
@@ -380,7 +382,7 @@ export default function ProfessorAvailabilityPage() {
                 type="text"
                 value={customSlot}
                 onChange={(e) => setCustomSlot(e.target.value)}
-                placeholder="Or add custom slot (e.g. 11:30 AM - 12:30 PM)"
+                placeholder="Custom slot up to 20 min (e.g. 11:30 AM - 11:50 AM)"
                 className="flex-1 bg-white border-2 border-gray-300 rounded-xl px-4 py-2 text-sm text-gray-900 font-medium placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
               />
               <button
@@ -458,7 +460,7 @@ export default function ProfessorAvailabilityPage() {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
                       <CalendarIcon className="h-3.5 w-3.5 text-blue-600 flex-shrink-0" />
-                      {format(new Date(a.date), "EEE, MMM d, yyyy")}
+                      {format(calendarDateAsLocal(a.date), "EEE, MMM d, yyyy")}
                     </p>
                     <p className="text-xs font-semibold text-gray-700 flex items-center gap-1.5 mt-1">
                       <Clock className="h-3 w-3 text-gray-500 flex-shrink-0" />
@@ -473,7 +475,7 @@ export default function ProfessorAvailabilityPage() {
                           : "bg-gray-100 text-gray-800 border-gray-300"
                       }`}
                     >
-                      {a.status}
+                      {a.status === "AVAILABLE" ? `${a.bookedCount || 0}/3 booked` : a.status}
                     </span>
                   </div>
 

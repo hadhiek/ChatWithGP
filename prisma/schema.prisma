@@ -64,6 +64,7 @@ model Availability {
   timeSlot      String?   // e.g. "10:00 AM - 11:00 AM"
   professorId   String
   status        String    @default("AVAILABLE") // AVAILABLE, BOOKED, CANCELLED
+  bookedCount   Int       @default(0)
   createdAt     DateTime  @default(now())
   preferences   RequestPreference[]
 }
@@ -77,6 +78,7 @@ model AppointmentRequest {
   professorNote     String?
   confirmedDate     DateTime? // Set when ACCEPTED
   confirmedTimeSlot String?   // Set when ACCEPTED
+  confirmedAvailabilityId String?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   preferences       RequestPreference[]

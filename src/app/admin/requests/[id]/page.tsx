@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect, notFound } from "next/navigation";
 import { format } from "date-fns";
+import { formatCalendarDate } from "@/lib/scheduling";
 import Link from "next/link";
 import { ArrowLeft, User, Mail, Calendar, Clock } from "lucide-react";
 import RequestActionForm from "./RequestActionForm";
@@ -88,7 +89,7 @@ export default async function RequestDetailPage({
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-bold text-gray-900 text-base">
-                      {format(new Date(pref.availability.date), "EEEE, MMMM d, yyyy")}
+                      {formatCalendarDate(pref.availability.date, "EEEE, MMMM d, yyyy")}
                     </p>
                     <span className="inline-flex items-center gap-1 text-xs font-bold bg-blue-100 text-blue-900 border border-blue-300 px-2.5 py-0.5 rounded-full">
                       <Clock className="h-3 w-3" />
@@ -131,7 +132,7 @@ export default async function RequestDetailPage({
                 Appointment Confirmed
               </p>
               <p className="text-sm font-semibold text-emerald-800 mt-1">
-                Date: {format(new Date(request.confirmedDate), "EEEE, MMMM d, yyyy")}
+                Date: {formatCalendarDate(request.confirmedDate, "EEEE, MMMM d, yyyy")}
               </p>
               {request.confirmedTimeSlot && (
                 <p className="text-sm font-semibold text-emerald-800 flex items-center gap-1.5 mt-0.5">

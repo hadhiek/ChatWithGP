@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { format, isBefore, startOfDay } from "date-fns";
+import { calendarDateAsLocal, formatCalendarDate } from "@/lib/scheduling";
 import { Calendar, User, Clock, Mail } from "lucide-react";
 import AppointmentNoteEditor from "./AppointmentNoteEditor";
 
@@ -23,10 +24,10 @@ export default async function ProfessorAppointmentsPage() {
   const todayStart = startOfDay(new Date());
 
   const upcoming = appointments.filter(
-    (a) => a.confirmedDate && !isBefore(new Date(a.confirmedDate), todayStart)
+    (a) => a.confirmedDate && !isBefore(calendarDateAsLocal(a.confirmedDate), todayStart)
   );
   const past = appointments.filter(
-    (a) => a.confirmedDate && isBefore(new Date(a.confirmedDate), todayStart)
+    (a) => a.confirmedDate && isBefore(calendarDateAsLocal(a.confirmedDate), todayStart)
   );
 
   const AppointmentCard = ({
@@ -55,7 +56,7 @@ export default async function ProfessorAppointmentsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-lg font-bold text-gray-900">
                 {appt.confirmedDate
-                  ? format(new Date(appt.confirmedDate), "EEEE, MMMM d, yyyy")
+                  ? formatCalendarDate(appt.confirmedDate, "EEEE, MMMM d, yyyy")
                   : "Date not set"}
               </p>
               {appt.confirmedTimeSlot && (

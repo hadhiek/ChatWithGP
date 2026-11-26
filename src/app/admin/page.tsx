@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { format } from "date-fns";
+import { formatCalendarDate } from "@/lib/scheduling";
 import { CalendarDays, Clock3, GraduationCap, Users, ClipboardList, CheckCircle2 } from "lucide-react";
 
 function StatCard({ label, value, icon: Icon, tone }: {
@@ -23,7 +24,7 @@ function StatCard({ label, value, icon: Icon, tone }: {
 }
 
 function dateLabel(value: Date | null) {
-  return value ? format(new Date(value), "dd MMM yyyy") : "Not scheduled";
+  return value ? formatCalendarDate(value, "dd MMM yyyy") : "Not scheduled";
 }
 
 export default async function AdminDashboard() {
@@ -142,13 +143,13 @@ export default async function AdminDashboard() {
                     <td className="px-5 py-4 text-gray-700">
                       {request.preferences.length ? request.preferences.map((preference) => (
                         <div key={preference.id} className="mb-1 whitespace-nowrap text-xs">
-                          <span className="font-bold">#{preference.priority}</span> {format(new Date(preference.availability.date), "dd MMM yyyy")} · {preference.availability.timeSlot || "General slot"}
+                          <span className="font-bold">#{preference.priority}</span> {formatCalendarDate(preference.availability.date, "dd MMM yyyy")} · {preference.availability.timeSlot || "General slot"}
                         </div>
                       )) : "—"}
                       {request.reason && <p className="mt-2 max-w-xs whitespace-normal text-xs text-gray-500">Reason: {request.reason}</p>}
                     </td>
                     <td className="whitespace-nowrap px-5 py-4 text-gray-700">
-                      {request.confirmedDate ? <>{format(new Date(request.confirmedDate), "dd MMM yyyy")}<div className="mt-1 text-xs text-gray-500">{request.confirmedTimeSlot || "Time not set"}</div></> : "—"}
+                      {request.confirmedDate ? <>{formatCalendarDate(request.confirmedDate, "dd MMM yyyy")}<div className="mt-1 text-xs text-gray-500">{request.confirmedTimeSlot || "Time not set"}</div></> : "—"}
                     </td>
                     <td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${
                       request.status === "ACCEPTED" ? "bg-emerald-50 text-emerald-800" :

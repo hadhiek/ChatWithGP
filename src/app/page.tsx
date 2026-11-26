@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { format } from "date-fns";
+import { formatCalendarDate } from "@/lib/scheduling";
 import { Calendar, Clock, CheckCircle, ArrowRight, User } from "lucide-react";
 
 export default async function Home() {
@@ -144,7 +145,7 @@ export default async function Home() {
                 >
                   <div>
                     <span className="font-bold text-gray-900 text-base">
-                      {format(new Date(a.date), "EEEE, MMMM d, yyyy")}
+                      {formatCalendarDate(a.date, "EEEE, MMMM d, yyyy")}
                     </span>
                     <span className="ml-3 inline-flex items-center gap-1 text-xs font-bold bg-blue-100 text-blue-950 border border-blue-300 px-2.5 py-0.5 rounded-md">
                       <Clock className="h-3 w-3" />
@@ -263,7 +264,7 @@ export default async function Home() {
                       key={pref.id}
                       className="bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg text-xs font-bold text-gray-800 flex items-center gap-1.5"
                     >
-                      <span>{format(new Date(pref.availability.date), "MMM d")}</span>
+                      <span>{formatCalendarDate(pref.availability.date, "MMM d")}</span>
                       <span className="text-blue-700 bg-blue-100 px-1.5 py-0.2 rounded font-extrabold text-[11px]">
                         {pref.availability.timeSlot || "Slot"}
                       </span>
@@ -303,7 +304,7 @@ export default async function Home() {
                   <div>
                     <h3 className="font-black text-emerald-950 text-base">
                       {appt.confirmedDate
-                        ? format(new Date(appt.confirmedDate), "EEEE, MMMM d, yyyy")
+                        ? formatCalendarDate(appt.confirmedDate, "EEEE, MMMM d, yyyy")
                         : "Confirmed"}
                     </h3>
                     {appt.confirmedTimeSlot && (

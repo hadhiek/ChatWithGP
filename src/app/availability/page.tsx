@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { formatCalendarDate } from "@/lib/scheduling";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Clock, AlertCircle } from "lucide-react";
@@ -59,12 +60,7 @@ export default async function AvailabilityPage() {
                     Preference #{pref.priority}
                   </span>
                   <span className="font-bold text-gray-900">
-                    {new Date(pref.availability.date).toLocaleDateString("en-IN", {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
+                    {formatCalendarDate(pref.availability.date, "EEEE, MMMM d, yyyy")}
                   </span>
                   {pref.availability.timeSlot && (
                     <span className="flex items-center gap-1 bg-blue-100 text-blue-900 border border-blue-300 text-xs font-bold px-2 py-0.5 rounded-md">

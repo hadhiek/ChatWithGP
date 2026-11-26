@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { parseCalendarDate, parseSlotRange } from "@/lib/scheduling";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -10,8 +11,8 @@ export async function GET() {
   }
 
   try {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
+    const today = new Date().toISOString().slice(0, 10);
+    const startOfToday = parseCalendarDate(today);
 
     const availability = await prisma.availability.findMany({
       where: {
@@ -23,7 +24,14 @@ export async function GET() {
       ]
     });
 
-    return Response.json(availability);
+    const capacity = await prisma.$queryRaw<{ id: string; bookedCount: number }[]>`
+      SELECT "id", "bookedCount" FROM "Availability" WHERE "date" >= ${startOfToday}
+    `;
+
+    return Response.json(availability.map((slot) => ({
+      ...slot,
+      bookedCount: capacity.find((item) => item.id === slot.id)?.bookedCount ?? 0,
+    })));
   } catch (error) {
     return Response.json({ error: "Internal Server Error" }, { status: 500 });
   }
@@ -44,13 +52,13 @@ export async function POST(req: Request) {
 
     if (Array.isArray(body.slots)) {
       slotsToCreate = body.slots.map((s: { date: string; timeSlot?: string }) => ({
-        date: new Date(s.date),
+        date: parseCalendarDate(s.date),
         timeSlot: s.timeSlot?.trim() || "10:00 AM - 11:00 AM",
       }));
     } else if (Array.isArray(body.dates)) {
       const defaultTimeSlot = body.timeSlot?.trim() || "10:00 AM - 11:00 AM";
       slotsToCreate = body.dates.map((dateString: string) => ({
-        date: new Date(dateString),
+        date: parseCalendarDate(dateString),
         timeSlot: defaultTimeSlot,
       }));
     } else {
@@ -68,7 +76,12 @@ export async function POST(req: Request) {
     if (slotsToCreate.some((slot) =>
       Number.isNaN(slot.date.getTime()) ||
       !slot.timeSlot ||
-      slot.timeSlot.length > 80
+      slot.timeSlot.length > 80 ||
+      !parseSlotRange(slot.timeSlot) ||
+      (slot.timeSlot !== "09:00 AM - 10:00 AM" && slot.timeSlot !== "10:00 AM - 11:00 AM" &&
+        slot.timeSlot !== "11:00 AM - 12:00 PM" && slot.timeSlot !== "02:00 PM - 03:00 PM" &&
+        slot.timeSlot !== "03:00 PM - 04:00 PM" && slot.timeSlot !== "04:00 PM - 05:00 PM" &&
+        (parseSlotRange(slot.timeSlot)!.end - parseSlotRange(slot.timeSlot)!.start > 20))
     )) {
       return Response.json({ error: "One or more slots contain invalid data." }, { status: 400 });
     }

@@ -14,6 +14,7 @@ import {
   addMonths,
   subMonths,
 } from "date-fns";
+import { calendarDateAsLocal } from "@/lib/scheduling";
 import {
   ChevronLeft,
   ChevronRight,
@@ -31,6 +32,7 @@ interface Availability {
   date: string;
   timeSlot?: string | null;
   status: string;
+  bookedCount?: number;
 }
 
 interface SelectedPref {
@@ -66,7 +68,7 @@ export default function StudentBookingForm() {
         const slots: Availability[] = Array.isArray(data) ? data : [];
         setAvailabilities(slots);
         const firstAvail = slots.find((s) => s.status === "AVAILABLE");
-        if (firstAvail) setSelectedDay(new Date(firstAvail.date));
+        if (firstAvail) setSelectedDay(calendarDateAsLocal(firstAvail.date));
         else setSelectedDay(new Date());
         setLoading(false);
       })
@@ -80,7 +82,7 @@ export default function StudentBookingForm() {
 
   const getAvailableSlotsForDay = (day: Date) =>
     availabilities.filter(
-      (a) => isSameDay(new Date(a.date), day) && a.status === "AVAILABLE"
+      (a) => isSameDay(calendarDateAsLocal(a.date), day) && a.status === "AVAILABLE"
     );
 
   const isSlotSelected = (slotId: string) =>
@@ -176,8 +178,7 @@ export default function StudentBookingForm() {
           Book an Appointment
         </h1>
         <p className="text-gray-700 text-sm mt-1.5 font-medium">
-          Select a date on the calendar, choose your preferred time slots (up to{" "}
-          {MAX_PREFERENCES}), and rank them in order of priority.
+          Select a date and rank up to {MAX_PREFERENCES} time slots. Standard one-hour windows are split into three 20-minute appointments when confirmed.
           You may only have <strong>one pending request at a time</strong>.
         </p>
       </div>
@@ -337,7 +338,7 @@ export default function StudentBookingForm() {
                             selected ? "text-blue-100" : "text-emerald-700"
                           }`}
                         >
-                          {selected ? "Selected preference" : "Click to select"}
+                          {selected ? "Selected preference" : `${Math.max(0, 3 - (slot.bookedCount || 0))} of 3 places available`}
                         </p>
                       </button>
                     );
@@ -376,7 +377,7 @@ export default function StudentBookingForm() {
                         {ordinalLabels[i] || `Preference #${i + 1}`}
                       </span>
                       <p className="text-sm font-bold text-gray-900 truncate">
-                        {format(new Date(pref.availability.date), "EEE, MMM d, yyyy")}
+                        {format(calendarDateAsLocal(pref.availability.date), "EEE, MMM d, yyyy")}
                       </p>
                       <p className="text-xs font-semibold text-gray-700 flex items-center gap-1 mt-0.5">
                         <Clock className="h-3 w-3 text-gray-500" />

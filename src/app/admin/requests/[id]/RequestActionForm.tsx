@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
+import { formatCalendarDate } from "@/lib/scheduling";
 import { CheckCircle, XCircle, Loader2 } from "lucide-react";
 
 interface Availability {
@@ -140,7 +141,7 @@ export default function RequestActionForm({ request }: { request: Request }) {
                     disabled={!isAvail}
                     className="bg-white text-gray-900"
                   >
-                    #{pref.priority} — {avail?.date ? format(new Date(avail.date), "EEEE, MMMM d, yyyy") : "Date"}
+                    #{pref.priority} — {avail?.date ? formatCalendarDate(avail.date, "EEEE, MMMM d, yyyy") : "Date"}
                     {avail?.timeSlot ? ` [${avail.timeSlot}]` : " [General Slot]"}
                     {!isAvail ? " (Already Booked)" : ""}
                   </option>

@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { formatCalendarDate, formatSlotTime, parseSlotRange, slotStartDate } from "@/lib/scheduling";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({
@@ -63,14 +64,22 @@ export async function POST(
           throw new Error("Selected time slot was not requested by this student");
         }
 
-        // Atomically claim the slot. Concurrent requests cannot both book it.
-        const claimed = await tx.availability.updateMany({
-          where: { id: availabilityId!, status: "AVAILABLE" },
-          data: { status: "BOOKED" },
-        });
-        if (claimed.count !== 1) {
+        const availabilityBeforeClaim = await tx.availability.findUnique({ where: { id: availabilityId! } });
+        const capacity = await tx.$queryRaw<{ bookedCount: number }[]>`
+          SELECT "bookedCount" FROM "Availability"
+          WHERE "id" = ${availabilityId} AND "status" = 'AVAILABLE' AND "bookedCount" < 3
+          FOR UPDATE
+        `;
+        if (!availabilityBeforeClaim || capacity.length === 0) {
           throw new Error("Selected time slot is no longer available");
         }
+        const bookedCount = Number(capacity[0].bookedCount);
+        // A standard one-hour window is divided into three 20-minute appointments.
+        await tx.$executeRaw`
+          UPDATE "Availability"
+          SET "bookedCount" = ${bookedCount + 1}, "status" = ${bookedCount + 1 === 3 ? "BOOKED" : "AVAILABLE"}
+          WHERE "id" = ${availabilityId}
+        `;
 
         const availability = await tx.availability.findUnique({
           where: { id: availabilityId! },
@@ -79,41 +88,63 @@ export async function POST(
           throw new Error("Selected time slot no longer exists");
         }
 
+        const range = parseSlotRange(availability.timeSlot || "");
+        const confirmedTimeSlot = range && range.end - range.start === 60
+          ? `${formatSlotTime(range.start + bookedCount * 20)} - ${formatSlotTime(range.start + (bookedCount + 1) * 20)}`
+          : availability.timeSlot;
+
         // Accept request
         const updated = await tx.appointmentRequest.update({
           where: { id },
           data: {
             status: "ACCEPTED",
             confirmedDate: availability.date,
-            confirmedTimeSlot: availability.timeSlot,
+            confirmedTimeSlot,
             professorNote
           }
         });
+        await tx.$executeRaw`UPDATE "AppointmentRequest" SET "confirmedAvailabilityId" = ${availability.id} WHERE "id" = ${id}`;
 
         // Queue the email atomically with appointment confirmation.
         if (request.user.email) {
           const studentName = request.user.name || "there";
-          const date = availability.date.toLocaleDateString("en-IN", {
-            dateStyle: "full",
-            timeZone: process.env.APPOINTMENT_TIME_ZONE || "Asia/Kolkata",
-          });
-          const timeSlot = availability.timeSlot || "Please contact the Professor for the time";
+          const date = formatCalendarDate(availability.date, "EEEE, MMMM d, yyyy");
+          const timeSlot = confirmedTimeSlot || "Please contact the Professor for the time";
           const note = professorNote?.trim();
           const subject = "Your Professor of Practice appointment is confirmed";
           const text = ["Hello " + studentName + ",", "", "Your appointment with the Professor of Practice has been confirmed.", "Date: " + date, "Time: " + timeSlot, note ? "Note from the professor: " + note : "", "", "Please keep this email for your reference.", "ChatWithGP"].filter(Boolean).join("\n");
           const html = '<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>Appointment confirmed</h2><p>Hello ' + escapeHtml(studentName) + ',</p><p>Your appointment with the Professor of Practice has been confirmed.</p><p><strong>Date:</strong> ' + escapeHtml(date) + '<br/><strong>Time:</strong> ' + escapeHtml(timeSlot) + '</p>' + (note ? '<p><strong>Note from the professor:</strong> ' + escapeHtml(note) + '</p>' : "") + '<p>Please keep this email for your reference.</p><p>ChatWithGP</p></div>';
           await tx.emailOutbox.create({ data: { requestId: id, eventType: "APPOINTMENT_CONFIRMED", recipient: request.user.email, subject, html, text } });
+          const startsAt = slotStartDate(availability.date, timeSlot);
+          if (startsAt) {
+            const reminderAt = new Date(startsAt.getTime() - 24 * 60 * 60 * 1000);
+            if (reminderAt > new Date()) {
+              const reminderSubject = "Reminder: your Professor of Practice appointment is tomorrow";
+              const reminderText = `Hello ${studentName},\n\nThis is a reminder that your Professor of Practice appointment is scheduled for ${date} at ${timeSlot}.\n\nChatWithGP`;
+              const reminderHtml = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>Appointment reminder</h2><p>Hello ${escapeHtml(studentName)},</p><p>Your appointment with the Professor of Practice is scheduled for tomorrow.</p><p><strong>Date:</strong> ${escapeHtml(date)}<br/><strong>Time:</strong> ${escapeHtml(timeSlot)}</p><p>ChatWithGP</p></div>`;
+              await tx.emailOutbox.create({ data: { requestId: id, eventType: "APPOINTMENT_REMINDER", recipient: request.user.email, subject: reminderSubject, html: reminderHtml, text: reminderText, nextAttemptAt: reminderAt } });
+            }
+          }
         }
         return updated;
       } else {
         // Reject request
-        return tx.appointmentRequest.update({
+        const rejected = await tx.appointmentRequest.update({
           where: { id },
           data: {
             status: "REJECTED",
             professorNote
           }
         });
+        if (request.user.email) {
+          const name = request.user.name || "there";
+          const note = professorNote?.trim();
+          const subject = "Update on your Professor of Practice appointment request";
+          const text = [`Hello ${name},`, "", "Unfortunately, none of the time slots in your request could be confirmed.", note ? `Note from the professor: ${note}` : "", "Please submit a new request with other preferred times.", "", "ChatWithGP"].filter(Boolean).join("\n");
+          const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>Appointment request update</h2><p>Hello ${escapeHtml(name)},</p><p>Unfortunately, none of the time slots in your request could be confirmed.</p>${note ? `<p><strong>Note from the professor:</strong> ${escapeHtml(note)}</p>` : ""}<p>Please submit a new request with other preferred times.</p><p>ChatWithGP</p></div>`;
+          await tx.emailOutbox.create({ data: { requestId: id, eventType: "REQUEST_NOT_CONFIRMED", recipient: request.user.email, subject, html, text } });
+        }
+        return rejected;
       }
     });
 

@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { format } from "date-fns";
+import { formatCalendarDate } from "@/lib/scheduling";
 import Link from "next/link";
 import { Clock, Calendar, User, ArrowRight } from "lucide-react";
 
@@ -134,7 +135,7 @@ export default async function ProfessorRequestsPage({
                         #{pref.priority}
                       </span>
                       <span>
-                        {format(new Date(pref.availability.date), "EEE, MMM d")}
+                        {formatCalendarDate(pref.availability.date, "EEE, MMM d")}
                       </span>
                       <span className="bg-blue-100 text-blue-900 px-2 py-0.5 rounded-md text-[11px] font-extrabold flex items-center gap-1">
                         <Clock className="h-3 w-3" />
@@ -158,7 +159,7 @@ export default async function ProfessorRequestsPage({
                 <div className="mb-4 p-3.5 bg-emerald-50 rounded-xl text-sm text-emerald-950 border border-emerald-300 font-bold flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-emerald-700 flex-shrink-0" />
                   <span>
-                    Confirmed: {format(new Date(req.confirmedDate), "EEEE, MMMM d, yyyy")}
+                    Confirmed: {formatCalendarDate(req.confirmedDate, "EEEE, MMMM d, yyyy")}
                     {req.confirmedTimeSlot ? ` • ${req.confirmedTimeSlot}` : ""}
                   </span>
                 </div>
